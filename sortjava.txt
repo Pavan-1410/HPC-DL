@@ -1,0 +1,163 @@
+import java.util.*;
+import java.util.concurrent.*;
+
+public class ParallelSorting {
+
+    // 🔹 Sequential Bubble Sort
+    static void bubbleSortSeq(int[] arr) {
+        int n = arr.length;
+        for (int i = 0; i < n - 1; i++) {
+            for (int j = 0; j < n - i - 1; j++) {
+                if (arr[j] > arr[j + 1]) {
+                    int temp = arr[j];
+                    arr[j] = arr[j + 1];
+                    arr[j + 1] = temp;
+                }
+            }
+        }
+    }
+
+    // 🔹 Parallel Bubble Sort
+    static void bubbleSortPar(int[] arr) throws InterruptedException {
+        int n = arr.length;
+        ExecutorService executor = Executors.newFixedThreadPool(4);
+
+        for (int i = 0; i < n - 1; i++) {
+            List<Future<?>> tasks = new ArrayList<>();
+
+            for (int j = 0; j < n - i - 1; j++) {
+                int index = j;
+                tasks.add(executor.submit(() -> {
+                    if (arr[index] > arr[index + 1]) {
+                        int temp = arr[index];
+                        arr[index] = arr[index + 1];
+                        arr[index + 1] = temp;
+                    }
+                }));
+            }
+
+            for (Future<?> f : tasks) {
+                try { f.get(); } catch (Exception e) { e.printStackTrace(); }
+            }
+        }
+
+        executor.shutdown();
+    }
+
+    // 🔹 Merge Function
+    static void merge(int[] arr, int l, int m, int r) {
+        int[] temp = new int[r - l + 1];
+        int i = l, j = m + 1, k = 0;
+
+        while (i <= m && j <= r) {
+            if (arr[i] <= arr[j]) temp[k++] = arr[i++];
+            else temp[k++] = arr[j++];
+        }
+
+        while (i <= m) temp[k++] = arr[i++];
+        while (j <= r) temp[k++] = arr[j++];
+
+        for (int x = 0; x < temp.length; x++) {
+            arr[l + x] = temp[x];
+        }
+    }
+
+    // 🔹 Sequential Merge Sort
+    static void mergeSortSeq(int[] arr, int l, int r) {
+        if (l >= r) return;
+        int m = (l + r) / 2;
+
+        mergeSortSeq(arr, l, m);
+        mergeSortSeq(arr, m + 1, r);
+        merge(arr, l, m, r);
+    }
+
+    // 🔹 Parallel Merge Sort
+    static void mergeSortPar(int[] arr, int l, int r) throws InterruptedException {
+        if (l >= r) return;
+
+        int m = (l + r) / 2;
+
+        Thread t1 = new Thread(() -> {
+            try {
+                mergeSortPar(arr, l, m);
+            } catch (Exception e) {}
+        });
+
+        Thread t2 = new Thread(() -> {
+            try {
+                mergeSortPar(arr, m + 1, r);
+            } catch (Exception e) {}
+        });
+
+        t1.start();
+        t2.start();
+
+        t1.join();
+        t2.join();
+
+        merge(arr, l, m, r);
+    }
+
+    // 🔹 Print Array
+    static void printArray(int[] arr) {
+        for (int x : arr) System.out.print(x + " ");
+        System.out.println();
+    }
+
+    // 🔹 Main Function
+    public static void main(String[] args) throws Exception {
+        Scanner sc = new Scanner(System.in);
+
+        System.out.print("Enter number of elements: ");
+        int n = sc.nextInt();
+
+        int[] arr = new int[n];
+        System.out.println("Enter elements:");
+        for (int i = 0; i < n; i++) arr[i] = sc.nextInt();
+
+        int[] a1 = arr.clone();
+        int[] a2 = arr.clone();
+        int[] a3 = arr.clone();
+        int[] a4 = arr.clone();
+
+        System.out.print("\nUnsorted array: ");
+        printArray(arr);
+
+        long start, end;
+
+        // Sequential Bubble
+        start = System.nanoTime();
+        bubbleSortSeq(a1);
+        end = System.nanoTime();
+        System.out.println("\nSequential Bubble Time: " + (end - start) + " ns");
+        System.out.print("Sorted array (Sequential Bubble): ");
+        printArray(a1);
+
+        // Parallel Bubble
+        start = System.nanoTime();
+        bubbleSortPar(a2);
+        end = System.nanoTime();
+        System.out.println("Parallel Bubble Time: " + (end - start) + " ns");
+        System.out.print("Sorted array (Parallel Bubble): ");
+        printArray(a2);
+
+        // Sequential Merge
+        start = System.nanoTime();
+        mergeSortSeq(a3, 0, n - 1);
+        end = System.nanoTime();
+        System.out.println("\nSequential Merge Time: " + (end - start) + " ns");
+        System.out.print("Sorted array (Sequential Merge): ");
+        printArray(a3);
+
+        // Parallel Merge
+        start = System.nanoTime();
+        mergeSortPar(a4, 0, n - 1);
+        end = System.nanoTime();
+        System.out.println("Parallel Merge Time: " + (end - start) + " ns");
+        System.out.print("Sorted array (Parallel Merge): ");
+        printArray(a4);
+
+        sc.close();
+    }
+}
